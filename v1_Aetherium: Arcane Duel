@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aetherium: Arcane Duel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --gold: #e5b95c;
+      --gold-dim: #9e7b34;
+      --sapphire: #3b82f6;
+      --crimson: #ef4444;
+      --astral: #8b5cf6;
+      --bg-deep: #060914;
+      --bg-board: #0b1124;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .font-arcane {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    /* Animated Starry / Runic Background */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .tabletop-bg {
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(30, 41, 82, 0.55) 0%, rgba(9, 13, 28, 0.92) 70%, #050811 100%);
+      position: relative;
+    }
+
+    .runic-circle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 440px;
+      height: 440px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      border: 1px solid rgba(229, 185, 92, 0.14);
+      box-shadow: 0 0 80px rgba(99, 102, 241, 0.08), inset 0 0 60px rgba(59, 130, 246, 0.05);
+      pointer-events: none;
+      animation: spinSlow 90s linear infinite;
+    }
+
+    .runic-circle::before {
+      content: '';
+      position: absolute;
+      inset: 22px;
+      border-radius: 9999px;
+      border: 1px dashed rgba(229, 185, 92, 0.18);
+    }
+
+    @keyframes spinSlow {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    /* Card Styles */
+    .card-frame {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      position: relative;
+      background: linear-gradient(160deg, #172038 0%, #0e1426 65%, #090d1a 100%);
+      border: 1.5px solid #334155;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-school-frost { border-color: rgba(56, 189, 248, 0.65); }
+    .card-school-pyro { border-color: rgba(248, 113, 113, 0.65); }
+    .card-school-astral { border-color: rgba(167, 139, 250, 0.65); }
+    .card-school-neutral { border-color: rgba(148, 163, 184, 0.55); }
+
+    .hand-card {
+      width: 118px;
+      height: 162px;
+      margin: 0 -6px;
+      cursor: pointer;
+      transform-origin: bottom center;
+    }
+
+    .hand-card:hover {
+      transform: translateY(-28px) scale(1.12);
+      z-index: 40;
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.78), 0 0 18px rgba(229, 185, 92, 0.35);
+    }
+
+    .hand-card.playable {
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.6), 0 8px 20px rgba(0, 0, 0, 0.6);
+      border-color: #7dd3fc !important;
+    }
+
+    .hand-card.selected {
+      transform: translateY(-34px) scale(1.14);
+      z-index: 50;
+      box-shadow: 0 0 24px rgba(229, 185, 92, 0.95), 0 18px 34px rgba(0, 0, 0, 0.85) !important;
+      border-color: #fde68a !important;
+    }
+
+    /* Battlefield Minion */
+    .minion-card {
+      width: 98px;
+      height: 126px;
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      position: relative;
+      background: linear-gradient(170deg, #1a2442 0%, #0d1324 100%);
+      border: 2px solid #475569;
+    }
+
+    .minion-card.can-attack {
+      box-shadow: 0 0 15px rgba(74, 222, 128, 0.65), 0 6px 14px rgba(0, 0, 0, 0.6);
+      border-color: #4ade80 !important;
+      cursor: pointer;
+    }
+
+    .minion-card.selected {
+      transform: translateY(-8px) scale(1.06);
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.95) !important;
+      border-color: #fde047 !important;
+      z-index: 25;
+    }
+
+    .minion-card.taunt-shield {
+      box-shadow: inset 0 0 0 2px rgba(229, 185, 92, 0.6), 0 0 14px rgba(229, 185, 92, 0.35);
+      border-radius: 14px;
+    }
+
+    .minion-card.ward-active::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 14px;
+      border: 2px solid rgba(253, 224, 71, 0.85);
+      box-shadow: 0 0 16px rgba(253, 224, 71, 0.5), inset 0 0 12px rgba(253, 224, 71, 0.2);
+      pointer-events: none;
+    }
+
+    .minion-card.frozen-state::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(125, 211, 252, 0.35), rgba(14, 165, 233, 0.25));
+      border: 2px solid rgba(186, 230, 253, 0.85);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* Targetable Glow */
+    .valid-target {
+      animation: pulseTarget 1.1s ease-in-out infinite !important;
+      cursor: crosshair !important;
+      z-index: 30;
+    }
+
+    .valid-slot {
+      border-color: rgba(56, 189, 248, 0.9) !important;
+      background: rgba(56, 189, 248, 0.14) !important;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35), inset 0 0 10px rgba(56, 189, 248, 0.2);
+      cursor: pointer;
+    }
+
+    @keyframes pulseTarget {
+      0%, 100% {
+        box-shadow: 0 0 14px rgba(248, 113, 113, 0.75), 0 0 0 2px rgba(248, 113, 113, 0.85);
+      }
+      50% {
+        box-shadow: 0 0 28px rgba(251, 191, 36, 0.95), 0 0 0 3px rgba(251, 191, 36, 0.95);
+      }
+    }
+
+    /* End Turn Glow */
+    .end-turn-glow {
+      animation: amberGlow 1.4s ease-in-out infinite;
+    }
+
+    @keyframes amberGlow {
+      0%, 100% {
+        box-shadow: 0 0 12px rgba(245, 158, 11, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      }
+      50% {
+        box-shadow: 0 0 28px rgba(251, 191, 36, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      }
+    }
+
+    /* Floating Combat Text */
+    .float-text {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 800;
+      font-size: 26px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.9);
+      z-index: 120;
+      animation: floatUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translate(-50%, -20%) scale(0.7); opacity: 0; }
+      18% { transform: translate(-50%, -55%) scale(1.25); opacity: 1; }
+      100% { transform: translate(-50%, -135%) scale(0.95); opacity: 0; }
+    }
+
+    /* Screen Shake */
+    .shake {
+      animation: screenShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes screenShake {
+      10%, 90% { transform: translate3d(-2px, 1px, 0); }
+      20%, 80% { transform: translate3d(3px, -2px, 0); }
+      30%, 50%, 70% { transform: translate3d(-5px, 2px, 0); }
+      40%, 60% { transform: translate3d(5px, -1px, 0); }
+    }
+
+    /* Mana Crystal */
+    .mana-gem {
+      width: 14px;
+      height: 18px;
+      clip-path: polygon(50% 0%, 100% 30%, 100% 70%, 50% 100%, 0% 70%, 0% 30%);
+      transition: all 0.25s ease;
+    }
+    .mana-gem.full {
+      background: linear-gradient(180deg, #93c5fd 0%, #2563eb 60%, #1d4ed8 100%);
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.85);
+    }
+    .mana-gem.empty {
+      background: #1e293b;
+      border: 1px solid #334155;
+      opacity: 0.65;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 99px; }
+
+    /* Summon pop-in */
+    .pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.65) translateY(16px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    /* Spell Beam Overlay */
+    #fx-svg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 95;
+    }
+  </style>
+</head>
+<body class="bg-[#060914] text-slate-100">
+  <canvas id="bg-canvas"></canvas>
+  <svg id="fx-svg"></svg>
+
+  <!-- ==================== DECK / SCHOOL SELECTION SCREEN ==================== -->
+  <div id="menu-screen" class="relative z-20 flex flex-col items-center justify-center w-screen h-screen px-4 py-6 overflow-y-auto">
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-3">
+        <span>✦</span> Turn-Based Magic Strategy <span>✦</span>
+      </div>
+      <h1 class="font-arcane text-4xl md:text-6xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 drop-shadow-[0_4px_18px_rgba(229,185,92,0.35)]">
+        AETHERIUM
+      </h1>
+      <p class="font-arcane text-sm md:text-lg tracking-[0.28em] text-indigo-200/80 mt-1">ARCANE DUEL</p>
+    </div>
+
+    <!-- School Selection Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-5xl w-full mb-6">
+      <!-- Tide & Frost -->
+      <button data-school="frost" class="school-btn group text-left rounded-2xl p-5 bg-slate-900/80 backdrop-blur-md border-2 border-sky-500/40 hover:border-sky-400 transition-all duration-200 hover:-translate-y-1 shadow-[0_12px_30px_rgba(0,0,0,0.5)]">
+        <div class="flex items-center justify-between mb-3">
+          <div class="w-12 h-12 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(56,189,248,0.35)]">❄️</div>
+          <span class="school-badge hidden px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500 text-slate-950 uppercase">Selected</span>
+        </div>
+        <h3 class="font-arcane text-xl font-bold text-sky-300">Tide & Frost</h3>
+        <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">Control the board with freeze effects, card draw, and resilient water & ice elementals.</p>
+        <div class="mt-3 pt-3 border-t border-slate-700/80 text-xs">
+          <span class="text-sky-400 font-semibold">Hero Power (2 Mana):</span>
+          <span class="text-slate-200"> Frostbolt — Deal 1 damage &amp; Freeze an enemy.</span>
+        </div>
+      </button>
+
+      <!-- Pyromancy -->
+      <button data-school="pyro" class="school-btn group text-left rounded-2xl p-5 bg-slate-900/80 backdrop-blur-md border-2 border-red-500/40 hover:border-red-400 transition-all duration-200 hover:-translate-y-1 shadow-[0_12px_30px_rgba(0,0,0,0.5)]">
+        <div class="flex items-center justify-between mb-3">
+          <div class="w-12 h-12 rounded-xl bg-red-500/20 border border-red-400/50 flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(248,113,113,0.35)]">🔥</div>
+          <span class="school-badge hidden px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500 text-white uppercase">Selected</span>
+        </div>
+        <h3 class="font-arcane text-xl font-bold text-red-300">Pyromancy</h3>
+        <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">Overwhelm foes with aggressive burn spells, Haste summons, and devastating AoE flames.</p>
+        <div class="mt-3 pt-3 border-t border-slate-700/80 text-xs">
+          <span class="text-red-400 font-semibold">Hero Power (2 Mana):</span>
+          <span class="text-slate-200"> Ignite — Deal 2 damage to an enemy.</span>
+        </div>
+      </button>
+
+      <!-- Astral Order -->
+      <button data-school="astral" class="school-btn group text-left rounded-2xl p-5 bg-slate-900/80 backdrop-blur-md border-2 border-violet-500/40 hover:border-violet-400 transition-all duration-200 hover:-translate-y-1 shadow-[0_12px_30px_rgba(0,0,0,0.5)]">
+        <div class="flex items-center justify-between mb-3">
+          <div class="w-12 h-12 rounded-xl bg-violet-500/20 border border-violet-400/50 flex items-center justify-center text-2xl shadow-[0_0_15px_rgba(167,139,250,0.35)]">✨</div>
+          <span class="school-badge hidden px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500 text-white uppercase">Selected</span>
+        </div>
+        <h3 class="font-arcane text-xl font-bold text-violet-300">Astral Order</h3>
+        <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">Fortify allies with Ward shields, celestial buffs, armor, and late-game cosmic finishers.</p>
+        <div class="mt-3 pt-3 border-t border-slate-700/80 text-xs">
+          <span class="text-violet-400 font-semibold">Hero Power (2 Mana):</span>
+          <span class="text-slate-200"> Aether Shield — +3 Hero Armor or +1/+1 to an ally.</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Difficulty & Start -->
+    <div class="flex flex-col sm:flex-row items-center gap-4 bg-slate-900/80 backdrop-blur-md px-6 py-4 rounded-2xl border border-slate-700/80 shadow-xl">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">AI Rival:</span>
+        <button data-diff="apprentice" class="diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-600 text-slate-300 hover:bg-slate-800 transition">Apprentice</button>
+        <button data-diff="archmage" class="diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-400 bg-amber-500/20 text-amber-200 transition">Archmage</button>
+        <button data-diff="grandmaster" class="diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-600 text-slate-300 hover:bg-slate-800 transition">Grandmaster</button>
+      </div>
+      <div class="hidden sm:block w-px h-7 bg-slate-700"></div>
+      <div class="flex items-center gap-2.5">
+        <button id="menu-rules-btn" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-600 text-slate-200 hover:bg-slate-800 transition">
+          📖 Rules &amp; Cards
+        </button>
+        <button id="start-duel-btn" class="px-7 py-2.5 rounded-xl font-arcane font-bold tracking-wider text-sm bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.45)] hover:brightness-110 active:scale-95 transition">
+          BEGIN DUEL
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN GAME BOARD ==================== -->
+  <div id="game-screen" class="hidden relative z-10 w-screen h-screen flex flex-col overflow-hidden tabletop-bg">
+    <div class="runic-circle"></div>
+
+    <!-- Top Header Bar -->
+    <header class="relative z-30 flex items-center justify-between px-4 py-1.5 bg-slate-950/75 border-b border-amber-500/20 backdrop-blur-sm shrink-0">
+      <div class="flex items-center gap-3">
+        <span class="font-arcane text-sm md:text-base font-bold tracking-wider text-amber-300">AETHERIUM</span>
+        <span id="turn-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">YOUR TURN • T1</span>
+        <span id="diff-badge" class="hidden sm:inline px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 uppercase">Archmage</span>
+      </div>
+      <div id="action-hint" class="hidden md:block text-xs text-amber-200/90 font-medium truncate max-w-md">
+        Select a playable card or ready minion
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="rules-btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/90 border border-slate-600/80 hover:bg-slate-700 transition">📖 Codex</button>
+        <button id="log-toggle-btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/90 border border-slate-600/80 hover:bg-slate-700 transition">📜 Log</button>
+        <button id="mute-btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/90 border border-slate-600/80 hover:bg-slate-700 transition">🔊</button>
+        <button id="menu-return-btn" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/90 border border-red-500/40 text-red-300 hover:bg-red-950/60 transition">Menu</button>
+      </div>
+    </header>
+
+    <!-- Middle Area: Playfield + Collapsible Combat Log -->
+    <div class="flex-1 flex overflow-hidden relative z-10">
+      <!-- Playfield Column -->
+      <main id="playfield" class="flex-1 flex flex-col justify-between px-3 py-1.5 overflow-hidden relative">
+
+        <!-- AI HERO BAR -->
+        <div class="flex items-center justify-between gap-2 shrink-0 px-1">
+          <!-- AI Deck / Graveyard / Hand count -->
+          <div class="flex items-center gap-2 text-xs">
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/85 border border-slate-700/80" title="AI Deck">
+              <span>🂠</span> <span id="ai-deck-count" class="font-bold text-slate-200">27</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/85 border border-slate-700/80" title="AI Graveyard">
+              <span>⚰️</span> <span id="ai-grave-count" class="font-bold text-slate-400">0</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/85 border border-slate-700/80" title="AI Hand">
+              <span>✋</span> <span id="ai-hand-count" class="font-bold text-sky-300">3</span>
+            </div>
+          </div>
+
+          <!-- AI Hero Portrait (Targetable) -->
+          <div id="ai-hero-target" data-target="ai-hero" class="flex items-center gap-3 px-4 py-1.5 rounded-2xl bg-slate-900/90 border-2 border-slate-600 shadow-lg transition-all">
+            <div id="ai-hero-icon" class="w-11 h-11 rounded-full bg-slate-800 border-2 border-amber-400/50 flex items-center justify-center text-2xl">🔥</div>
+            <div class="min-w-[110px]">
+              <div class="font-arcane text-xs font-bold text-slate-200" id="ai-hero-name">Rival Archmage</div>
+              <div class="flex items-center gap-2 mt-0.5 text-xs font-bold">
+                <span class="text-rose-400">❤️ <span id="ai-hp">30</span></span>
+                <span id="ai-armor-wrap" class="hidden text-sky-300">🛡️ <span id="ai-armor">0</span></span>
+                <span id="ai-frozen-badge" class="hidden text-cyan-300 text-[10px]">❄️</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Mana -->
+          <div class="flex items-center gap-2 bg-slate-900/85 border border-slate-700/80 px-3 py-1.5 rounded-xl">
+            <span class="text-xs font-bold text-sky-300"><span id="ai-mana">1</span>/<span id="ai-max-mana">1</span></span>
+            <div id="ai-mana-gems" class="hidden sm:flex items-center gap-0.5"></div>
+          </div>
+        </div>
+
+        <!-- BATTLEFIELD: AI MINIONS (Top) & PLAYER MINIONS (Bottom) -->
+        <div class="flex-1 flex flex-col items-center justify-center gap-2.5 my-1 min-h-0">
+          <!-- AI Minion Row (5 slots) -->
+          <div id="ai-board" class="flex items-center justify-center gap-2 sm:gap-3 w-full max-w-3xl min-h-[132px] px-2"></div>
+
+          <!-- Subtle Divider / Cancel selection button -->
+          <div class="w-full max-w-2xl flex items-center gap-3">
+            <div class="flex-1 h-px bg-gradient-to-r from-transparent via-amber-500/30 to-transparent"></div>
+            <button id="cancel-sel-btn" class="hidden px-3 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 transition">
+              Cancel Selection (Esc)
+            </button>
+            <div class="flex-1 h-px bg-gradient-to-r from-transparent via-amber-500/30 to-transparent"></div>
+          </div>
+
+          <!-- Player Minion Row (5 slots) -->
+          <div id="player-board" class="flex items-center justify-center gap-2 sm:gap-3 w-full max-w-3xl min-h-[132px] px-2"></div>
+        </div>
+
+        <!-- PLAYER HERO BAR -->
+        <div class="flex items-center justify-between gap-2 shrink-0 px-1 mb-1">
+          <!-- Player Deck / Graveyard -->
+          <div class="flex items-center gap-2 text-xs">
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/85 border border-slate-700/80" title="Your Deck">
+              <span>🂠</span> <span id="player-deck-count" class="font-bold text-slate-200">27</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/85 border border-slate-700/80" title="Your Graveyard">
+              <span>⚰️</span> <span id="player-grave-count" class="font-bold text-slate-400">0</span>
+            </div>
+          </div>
+
+          <!-- Player Hero Portrait + Hero Power -->
+          <div class="flex items-center gap-2.5">
+            <div id="player-hero-target" data-target="player-hero" class="flex items-center gap-3 px-4 py-1.5 rounded-2xl bg-slate-900/90 border-2 border-amber-500/50 shadow-lg transition-all">
+              <div id="player-hero-icon" class="w-11 h-11 rounded-full bg-slate-800 border-2 border-sky-400/70 flex items-center justify-center text-2xl">❄️</div>
+              <div class="min-w-[110px]">
+                <div class="font-arcane text-xs font-bold text-amber-200" id="player-hero-name">Tidecaller</div>
+                <div class="flex items-center gap-2 mt-0.5 text-xs font-bold">
+                  <span class="text-rose-400">❤️ <span id="player-hp">30</span></span>
+                  <span id="player-armor-wrap" class="hidden text-sky-300">🛡️ <span id="player-armor">0</span></span>
+                  <span id="player-frozen-badge" class="hidden text-cyan-300 text-[10px]">❄️</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hero Power Button -->
+            <button id="hero-power-btn" class="relative flex flex-col items-center justify-center w-14 h-14 rounded-full bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-amber-400/70 shadow-lg hover:scale-105 transition-all" title="Hero Power">
+              <span id="hp-icon" class="text-xl leading-none">❄️</span>
+              <span class="text-[9px] font-bold text-sky-300 mt-0.5">2 💎</span>
+            </button>
+          </div>
+
+          <!-- Player Mana & End Turn -->
+          <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2 bg-slate-900/85 border border-slate-700/80 px-3 py-1.5 rounded-xl">
+              <span class="text-xs font-bold text-sky-300"><span id="player-mana">1</span>/<span id="player-max-mana">1</span></span>
+              <div id="player-mana-gems" class="hidden sm:flex items-center gap-0.5"></div>
+            </div>
+            <button id="end-turn-btn" class="px-4 py-2 rounded-xl font-arcane text-xs font-bold tracking-wider uppercase bg-gradient-to-b from-amber-500 to-amber-700 border border-amber-300/70 text-slate-950 shadow-lg hover:brightness-110 active:scale-95 transition">
+              End Turn
+            </button>
+          </div>
+        </div>
+
+        <!-- PLAYER HAND -->
+        <div id="player-hand" class="flex items-end justify-center h-[168px] shrink-0 px-4 pb-1 overflow-visible"></div>
+      </main>
+
+      <!-- Collapsible Combat Log Sidebar -->
+      <aside id="combat-log-panel" class="w-60 shrink-0 bg-slate-950/85 border-l border-slate-800 backdrop-blur-md flex flex-col transition-all duration-200">
+        <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+          <span class="font-arcane text-xs font-bold text-amber-300 tracking-wider">COMBAT LOG</span>
+          <span class="text-[10px] text-slate-500">Live</span>
+        </div>
+        <div id="combat-log" class="flex-1 overflow-y-auto p-2.5 space-y-1.5 text-[11px] leading-snug text-slate-300"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ==================== MULLIGAN OVERLAY ==================== -->
+  <div id="mulligan-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <h2 class="font-arcane text-2xl md:text-3xl font-bold text-amber-300 mb-1">Opening Hand</h2>
+    <p class="text-xs md:text-sm text-slate-300 mb-6">Click cards you wish to replace before the duel begins.</p>
+    <div id="mulligan-cards" class="flex flex-wrap items-center justify-center gap-5 mb-7"></div>
+    <button id="mulligan-confirm-btn" class="px-8 py-2.5 rounded-xl font-arcane font-bold text-sm tracking-wider bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:brightness-110 transition">
+      CONFIRM HAND
+    </button>
+  </div>
+
+  <!-- ==================== RULES / CARD REFERENCE MODAL ==================== -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-2xl w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3 border-b border-slate-700/80">
+        <h3 class="font-arcane text-lg font-bold text-amber-300">Arcane Codex — Rules &amp; Keywords</h3>
+        <button id="rules-close-btn" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-300">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+            <div class="font-bold text-amber-300 mb-1">🛡️ Guard (Taunt)</div>
+            Enemies must attack minions with Guard before attacking other minions or your Hero.
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+            <div class="font-bold text-yellow-300 mb-1">✨ Ward (Divine Shield)</div>
+            Blocks the first instance of damage this minion would take.
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+            <div class="font-bold text-emerald-300 mb-1">⚡ Haste</div>
+            Can attack immediately on the turn it is summoned.
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+            <div class="font-bold text-cyan-300 mb-1">❄️ Frozen</div>
+            Frozen characters miss their next attack.
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+            <div class="font-bold text-rose-300 mb-1">🩸 Lifesteal</div>
+            Damage dealt by this minion heals its Hero for the same amount.
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+            <div class="font-bold text-sky-300 mb-1">💎 Mana &amp; Objective</div>
+            Gain +1 max Mana each turn (up to 10). Reduce the rival Archmage's HP to 0 to win!
+          </div>
+        </div>
+        <div>
+          <h4 class="font-arcane text-sm font-bold text-amber-200 mb-2">Card Pool Highlights</h4>
+          <div id="codex-card-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VICTORY / DEFEAT OVERLAY ==================== -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-400/60 rounded-3xl p-7 max-w-md w-full text-center shadow-[0_0_50px_rgba(0,0,0,0.85)]">
+      <div id="gameover-icon" class="text-5xl mb-2">🏆</div>
+      <h2 id="gameover-title" class="font-arcane text-3xl font-extrabold text-amber-300">VICTORY</h2>
+      <p id="gameover-sub" class="text-xs text-slate-300 mt-1 mb-5">The rival archmage has fallen.</p>
+      <div class="grid grid-cols-2 gap-3 mb-6 text-xs">
+        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+          <div class="text-slate-400">Turns Played</div>
+          <div id="stat-turns" class="text-lg font-bold text-white mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+          <div class="text-slate-400">Damage Dealt</div>
+          <div id="stat-dmg" class="text-lg font-bold text-rose-400 mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+          <div class="text-slate-400">Spells Cast</div>
+          <div id="stat-spells" class="text-lg font-bold text-sky-400 mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+          <div class="text-slate-400">Minions Summoned</div>
+          <div id="stat-minions" class="text-lg font-bold text-emerald-400 mt-0.5">0</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-center gap-3">
+        <button id="play-again-btn" class="px-5 py-2.5 rounded-xl font-arcane text-xs font-bold bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 hover:brightness-110 transition">Play Again</button>
+        <button id="change-school-btn" class="px-5 py-2.5 rounded-xl font-arcane text-xs font-bold bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 transition">Change School</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================
+       1. SYNTHESIZED WEB AUDIO ENGINE (No external audio URLs)
+    ========================================================== */
+    const Sound = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function tone(freq, type, duration, gainVal = 0.08, slideTo = null) {
+        if (muted) return;
+        try {
+          const ac = ensureCtx();
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ac.currentTime);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + duration);
+          g.gain.setValueAtTime(gainVal, ac.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start();
+          osc.stop(ac.currentTime + duration);
+        } catch (e) {}
+      }
+
+      return {
+        toggleMute() { muted = !muted; return muted; },
+        isMuted() { return muted; },
+        draw() { tone(520, 'triangle', 0.09, 0.05, 760); },
+        hover() { tone(440, 'sine', 0.04, 0.02, 520); },
+        summon() { tone(160, 'triangle', 0.18, 0.12, 70); tone(320, 'sine', 0.14, 0.05, 440); },
+        spell() { tone(660, 'sine', 0.22, 0.08, 1080); tone(880, 'triangle', 0.25, 0.05, 1320); },
+        hit() { tone(120, 'sawtooth', 0.14, 0.1, 45); },
+        shield() { tone(580, 'sine', 0.16, 0.07, 420); },
+        freeze() { tone(1100, 'sine', 0.24, 0.06, 1550); },
+        heal() { tone(440, 'sine', 0.18, 0.06, 660); setTimeout(() => tone(660, 'sine', 0.2, 0.05, 880), 90); },
+        turn() { tone(392, 'triangle', 0.16, 0.07, 523.25); },
+        win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 'triangle', 0.3, 0.09), i * 120)); },
+        lose() { [392, 349, 311, 261].forEach((f, i) => setTimeout(() => tone(f, 'sawtooth', 0.32, 0.07), i * 140)); }
+      };
+    })();
+
+    /* ==========================================================
+       2. SCHOOLS & CARD CATALOG (34 Distinct Cards)
+    ========================================================== */
+    const SCHOOLS = {
+      frost: {
+        id: 'frost',
+        name: 'Tide & Frost',
+        heroName: 'Cryomancer Lyra',
+        icon: '❄️',
+        color: 'sky',
+        powerName: 'Frostbolt',
+        powerDesc: 'Deal 1 dmg & Freeze an enemy',
+        powerTarget: 'enemy'
+      },
+      pyro: {
+        id: 'pyro',
+        name: 'Pyromancy',
+        heroName: 'Pyrelord Ignis',
+        icon: '🔥',
+        color: 'red',
+        powerName: 'Ignite',
+        powerDesc: 'Deal 2 dmg to an enemy',
+        powerTarget: 'enemy'
+      },
+      astral: {
+        id: 'astral',
+        name: 'Astral Order',
+        heroName: 'Oracle Selene',
+        icon: '✨',
+        color: 'violet',
+        powerName: 'Aether Shield',
+        powerDesc: '+3 Armor (self) or +1/+1 (ally)',
+        powerTarget: 'friendly'
+      }
+    };
+
+    const CARD_DB = {
+      // --- NEUTRAL (10) ---
+      n_wisp: { id: 'n_wisp', name: 'Arcane Wisp', cost: 1, type: 'minion', school: 'neutral', atk: 1, hp: 2, kw: [], icon: '🫧', text: 'A nimble mote of mana.' },
+      n_squire: { id: 'n_squire', name: 'Iron Vanguard', cost: 2, type: 'minion', school: 'neutral', atk: 1, hp: 4, kw: ['taunt'], icon: '🛡️', text: 'Guard.' },
+      n_scribe: { id: 'n_scribe', name: 'Tome Scribe', cost: 2, type: 'minion', school: 'neutral', atk: 2, hp: 2, kw: [], icon: '📜', battlecry: 'draw1', text: 'Summon: Draw 1 card.' },
+      n_cleric: { id: 'n_cleric', name: 'Dawn Acolyte', cost: 2, type: 'minion', school: 'neutral', atk: 2, hp: 3, kw: ['lifesteal'], icon: '🕊️', text: 'Lifesteal.' },
+      n_bolt: { id: 'n_bolt', name: 'Aether Bolt', cost: 2, type: 'spell', school: 'neutral', target: 'enemy', effect: 'dmg3', icon: '⚡', text: 'Deal 3 damage to an enemy.' },
+      n_knight: { id: 'n_knight', name: 'Runic Sentinel', cost: 3, type: 'minion', school: 'neutral', atk: 2, hp: 4, kw: ['taunt', 'ward'], icon: '🗿', text: 'Guard, Ward.' },
+      n_mender: { id: 'n_mender', name: 'Elixir of Life', cost: 2, type: 'spell', school: 'neutral', target: 'none', effect: 'heal6', icon: '🧪', text: 'Restore 6 HP to your Hero.' },
+      n_lancer: { id: 'n_lancer', name: 'Swift Lancer', cost: 3, type: 'minion', school: 'neutral', atk: 3, hp: 2, kw: ['haste'], icon: '🏇', text: 'Haste.' },
+      n_golem: { id: 'n_golem', name: 'Obsidian Golem', cost: 5, type: 'minion', school: 'neutral', atk: 4, hp: 6, kw: ['taunt'], icon: '🦾', text: 'Guard.' },
+      n_dragon: { id: 'n_dragon', name: 'Chrono Drake', cost: 7, type: 'minion', school: 'neutral', atk: 6, hp: 6, kw: ['ward'], icon: '🐉', text: 'Ward.' },
+
+      // --- TIDE & FROST (8) ---
+      f_shard: { id: 'f_shard', name: 'Ice Lance', cost: 1, type: 'spell', school: 'frost', target: 'enemy', effect: 'dmg2freeze', icon: '🧊', text: 'Deal 2 dmg & Freeze an enemy.' },
+      f_sprite: { id: 'f_sprite', name: 'Tide Sprite', cost: 2, type: 'minion', school: 'frost', atk: 2, hp: 3, kw: [], icon: '💧', text: 'Resilient water spirit.' },
+      f_nova: { id: 'f_nova', name: 'Frost Nova', cost: 3, type: 'spell', school: 'frost', target: 'none', effect: 'aoe1freeze', icon: '🌨️', text: 'Deal 1 dmg & Freeze all enemy minions.' },
+      f_draw: { id: 'f_draw', name: 'Arcane Insight', cost: 3, type: 'spell', school: 'frost', target: 'none', effect: 'draw2', icon: '📖', text: 'Draw 2 cards.' },
+      f_ele: { id: 'f_ele', name: 'Glacial Elemental', cost: 4, type: 'minion', school: 'frost', atk: 3, hp: 6, kw: ['taunt'], icon: '🏔️', text: 'Guard.' },
+      f_blizz: { id: 'f_blizz', name: 'Rime Storm', cost: 5, type: 'spell', school: 'frost', target: 'none', effect: 'aoe2freeze', icon: '❄️', text: 'Deal 2 dmg & Freeze all enemy minions.' },
+      f_kraken: { id: 'f_kraken', name: 'Abyssal Serpent', cost: 6, type: 'minion', school: 'frost', atk: 5, hp: 7, kw: ['lifesteal'], icon: '🐙', text: 'Lifesteal.' },
+      f_barrier: { id: 'f_barrier', name: 'Ice Barrier', cost: 2, type: 'spell', school: 'frost', target: 'none', effect: 'armor7', icon: '🔷', text: 'Gain 7 Hero Armor.' },
+
+      // --- PYROMANCY (8) ---
+      p_spark: { id: 'p_spark', name: 'Ember Imp', cost: 1, type: 'minion', school: 'pyro', atk: 2, hp: 1, kw: ['haste'], icon: '😈', text: 'Haste.' },
+      p_fireball: { id: 'p_fireball', name: 'Fireball', cost: 4, type: 'spell', school: 'pyro', target: 'enemy', effect: 'dmg6', icon: '🔥', text: 'Deal 6 damage to an enemy.' },
+      p_cind: { id: 'p_cind', name: 'Cinder Hound', cost: 2, type: 'minion', school: 'pyro', atk: 3, hp: 2, kw: ['haste'], icon: '🦊', text: 'Haste.' },
+      p_wave: { id: 'p_wave', name: 'Flame Wave', cost: 4, type: 'spell', school: 'pyro', target: 'none', effect: 'aoe3', icon: '🌋', text: 'Deal 3 dmg to all enemy minions.' },
+      p_phoenix: { id: 'p_phoenix', name: 'Sun Phoenix', cost: 5, type: 'minion', school: 'pyro', atk: 5, hp: 4, kw: ['haste', 'lifesteal'], icon: '🦅', text: 'Haste, Lifesteal.' },
+      p_meteor: { id: 'p_meteor', name: 'Pyroblast', cost: 7, type: 'spell', school: 'pyro', target: 'enemy', effect: 'dmg9', icon: '☄️', text: 'Deal 9 damage to an enemy.' },
+      p_searing: { id: 'p_searing', name: 'Searing Bolt', cost: 1, type: 'spell', school: 'pyro', target: 'enemy', effect: 'dmg2', icon: '💥', text: 'Deal 2 damage to an enemy.' },
+      p_titan: { id: 'p_titan', name: 'Magma Titan', cost: 6, type: 'minion', school: 'pyro', atk: 6, hp: 5, kw: ['taunt'], icon: '👹', text: 'Guard.' },
+
+      // --- ASTRAL ORDER (8) ---
+      a_ward: { id: 'a_ward', name: 'Starlight Ward', cost: 1, type: 'spell', school: 'astral', target: 'ally_minion', effect: 'buff12ward', icon: '🛡️', text: 'Give a friendly minion +1/+2 & Ward.' },
+      a_star: { id: 'a_star', name: 'Lumen Adept', cost: 2, type: 'minion', school: 'astral', atk: 2, hp: 3, kw: ['ward'], icon: '🌟', text: 'Ward.' },
+      a_bless: { id: 'a_bless', name: 'Astral Blessing', cost: 3, type: 'spell', school: 'astral', target: 'ally_minion', effect: 'buff33', icon: '✨', text: 'Give a friendly minion +3/+3.' },
+      a_angel: { id: 'a_angel', name: 'Celestial Guard', cost: 4, type: 'minion', school: 'astral', atk: 3, hp: 5, kw: ['taunt', 'ward'], icon: '👼', text: 'Guard, Ward.' },
+      a_nova: { id: 'a_nova', name: 'Radiant Pulse', cost: 4, type: 'spell', school: 'astral', target: 'none', effect: 'aoe2heal4', icon: '💫', text: 'Deal 2 dmg to enemy minions & Heal Hero 4.' },
+      a_archon: { id: 'a_archon', name: 'Astral Archon', cost: 6, type: 'minion', school: 'astral', atk: 5, hp: 6, kw: ['ward', 'lifesteal'], icon: '🔮', text: 'Ward, Lifesteal.' },
+      a_comet: { id: 'a_comet', name: 'Starfall', cost: 5, type: 'spell', school: 'astral', target: 'enemy', effect: 'dmg5armor4', icon: '🌠', text: 'Deal 5 dmg & gain 4 Armor.' },
+      a_seraph: { id: 'a_seraph', name: 'Cosmic Seraph', cost: 8, type: 'minion', school: 'astral', atk: 7, hp: 8, kw: ['taunt', 'ward', 'lifesteal'], icon: '🌌', text: 'Guard, Ward, Lifesteal.' }
+    };
+
+    function buildDeck(schoolId) {
+      const pool = Object.values(CARD_DB).filter(c => c.school === schoolId || c.school === 'neutral');
+      const deck = [];
+      // 2 copies of school cards, 1-2 of neutrals -> ~30 cards
+      for (const c of pool) {
+        deck.push(c.id);
+        if (c.school === schoolId || c.cost <= 3) deck.push(c.id);
+      }
+      // Shuffle
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck.slice(0, 30);
+    }
+
+    /* ==========================================================
+       3. GAME STATE & CORE HELPERS
+    ========================================================== */
+    let selectedSchool = 'frost';
+    let aiDifficulty = 'archmage';
+    let uidCounter = 1;
+    let G = null;
+
+    function createInitialState(pSchool, diff) {
+      const rivals = Object.keys(SCHOOLS).filter(s => s !== pSchool);
+      const aSchool = rivals[Math.floor(Math.random() * rivals.length)];
+      return {
+        turn: 1,
+        active: 'player', // 'player' | 'ai'
+        diff,
+        busy: false,
+        over: false,
+        selection: null, // { type: 'hand'|'minion'|'power', index?, id? }
+        mulliganSet: new Set(),
+        stats: { turns: 1, dmgDealt: 0, spellsCast: 0, minionsSummoned: 0 },
+        player: {
+          school: pSchool, hp: 30, maxHp: 30, armor: 0, mana: 1, maxMana: 1,
+          powerUsed: false, frozen: false, deck: buildDeck(pSchool), hand: [], board: [], grave: 0
+        },
+        ai: {
+          school: aSchool, hp: 30, maxHp: 30, armor: 0, mana: 0, maxMana: 0,
+          powerUsed: false, frozen: false, deck: buildDeck(aSchool), hand: [], board: [], grave: 0
+        }
+      };
+    }
+
+    const other = side => (side === 'player' ? 'ai' : 'player');
+
+    function logMsg(text, colorClass = 'text-slate-300') {
+      const el = document.getElementById('combat-log');
+      if (!el) return;
+      const item = document.createElement('div');
+      item.className = `px-2 py-1 rounded bg-slate-900/70 border border-slate-800/80 ${colorClass}`;
+      item.textContent = text;
+      el.prepend(item);
+    }
+
+    function drawCard(side, silent = false) {
+      const s = G[side];
+      if (s.deck.length === 0) {
+        // Fatigue damage
+        damageHero(side, 1, false);
+        logMsg(`${side === 'player' ? 'You' : 'AI'} took 1 fatigue damage!`, 'text-rose-400');
+        return;
+      }
+      const cardId = s.deck.pop();
+      if (s.hand.length >= 9) {
+        s.grave++;
+        if (!silent) logMsg(`${side === 'player' ? 'Your' : "AI's"} hand is full — burned ${CARD_DB[cardId].name}.`, 'text-amber-400');
+        return;
+      }
+      s.hand.push({ uid: uidCounter++, id: cardId });
+      if (!silent) Sound.draw();
+    }
+
+    /* ==========================================================
+       4. VISUAL FX: FLOATING NUMBERS, BEAMS, SCREEN SHAKE
+    ========================================================== */
+    function getCenter(el) {
+      if (!el) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+
+    function spawnFloat(el, text, color = '#f87171') {
+      const { x, y } = getCenter(el);
+      const div = document.createElement('div');
+      div.className = 'float-text';
+      div.style.left = x + 'px';
+      div.style.top = y + 'px';
+      div.style.color = color;
+      div.textContent = text;
+      document.body.appendChild(div);
+      setTimeout(() => div.remove(), 1050);
+    }
+
+    function shakeScreen() {
+      const pf = document.getElementById('playfield');
+      pf.classList.remove('shake');
+      void pf.offsetWidth;
+      pf.classList.add('shake');
+    }
+
+    function shootBeam(fromEl, toEl, color = '#38bdf8') {
+      const svg = document.getElementById('fx-svg');
+      const a = getCenter(fromEl);
+      const b = getCenter(toEl);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', a.x);
+      line.setAttribute('y1', a.y);
+      line.setAttribute('x2', b.x);
+      line.setAttribute('y2', b.y);
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-width', '5');
+      line.setAttribute('stroke-linecap', 'round');
+      line.style.filter = `drop-shadow(0 0 8px ${color})`;
+      svg.appendChild(line);
+
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', b.x);
+      circle.setAttribute('cy', b.y);
+      circle.setAttribute('r', '18');
+      circle.setAttribute('fill', color);
+      circle.setAttribute('opacity', '0.75');
+      svg.appendChild(circle);
+
+      setTimeout(() => { line.remove(); circle.remove(); }, 280);
+    }
+
+    /* ==========================================================
+       5. COMBAT & SPELL RESOLUTION
+    ========================================================== */
+    function damageHero(side, amt, fromPlayer = true) {
+      if (amt <= 0) return;
+      const h = G[side];
+      let rem = amt;
+      const el = document.getElementById(`${side}-hero-target`);
+      if (h.armor > 0) {
+        const blocked = Math.min(h.armor, rem);
+        h.armor -= blocked;
+        rem -= blocked;
+        Sound.shield();
+      }
+      if (rem > 0) {
+        h.hp = Math.max(0, h.hp - rem);
+        Sound.hit();
+        if (rem >= 4) shakeScreen();
+      }
+      if (fromPlayer && side === 'ai') G.stats.dmgDealt += amt;
+      spawnFloat(el, `-${amt}`, rem > 0 ? '#f87171' : '#7dd3fc');
+      checkGameOver();
+    }
+
+    function healHero(side, amt) {
+      const h = G[side];
+      const before = h.hp;
+      h.hp = Math.min(h.maxHp, h.hp + amt);
+      const diff = h.hp - before;
+      if (diff > 0) {
+        Sound.heal();
+        spawnFloat(document.getElementById(`${side}-hero-target`), `+${diff}`, '#4ade80');
+      }
+    }
+
+    function damageMinion(side, minion, amt, fromPlayer = true) {
+      if (!minion || amt <= 0) return 0;
+      const el = document.querySelector(`[data-minion-uid="${minion.uid}"]`);
+      if (minion.ward) {
+        minion.ward = false;
+        Sound.shield();
+        spawnFloat(el, 'WARD', '#fde047');
+        return 0;
+      }
+      minion.hp -= amt;
+      Sound.hit();
+      if (fromPlayer && side === 'ai') G.stats.dmgDealt += amt;
+      spawnFloat(el, `-${amt}`, '#f87171');
+      if (amt >= 4) shakeScreen();
+      return amt;
+    }
+
+    function cleanupDead() {
+      ['player', 'ai'].forEach(side => {
+        const alive = [];
+        for (const m of G[side].board) {
+          if (m.hp > 0) alive.push(m);
+          else {
+            G[side].grave++;
+            logMsg(`${m.name} was defeated.`, 'text-slate-400');
+          }
+        }
+        G[side].board = alive;
+      });
+    }
+
+    function hasTaunt(side) {
+      return G[side].board.some(m => m.taunt && m.hp > 0);
+    }
+
+    function summonMinion(side, cardDef) {
+      if (G[side].board.length >= 5) return false;
+      const m = {
+        uid: uidCounter++,
+        id: cardDef.id,
+        name: cardDef.name,
+        icon: cardDef.icon,
+        atk: cardDef.atk,
+        hp: cardDef.hp,
+        maxHp: cardDef.hp,
+        taunt: cardDef.kw.includes('taunt'),
+        ward: cardDef.kw.includes('ward'),
+        haste: cardDef.kw.includes('haste'),
+        lifesteal: cardDef.kw.includes('lifesteal'),
+        canAttack: cardDef.kw.includes('haste'),
+        frozen: false
+      };
+      G[side].board.push(m);
+      if (side === 'player') G.stats.minionsSummoned++;
+      Sound.summon();
+      logMsg(`${side === 'player' ? 'You' : 'AI'} summoned ${m.name} (${m.atk}/${m.hp}).`, side === 'player' ? 'text-sky-300' : 'text-red-300');
+      if (cardDef.battlecry === 'draw1') drawCard(side);
+      return true;
+    }
+
+    function castSpell(side, cardDef, targetInfo) {
+      const opp = other(side);
+      const fromEl = document.getElementById(`${side}-hero-target`);
+      if (side === 'player') G.stats.spellsCast++;
+      Sound.spell();
+      logMsg(`${side === 'player' ? 'You' : 'AI'} cast ${cardDef.name}!`, side === 'player' ? 'text-amber-300' : 'text-orange-300');
+
+      const applyEnemyDmg = (amt, freeze = false) => {
+        if (targetInfo.kind === 'hero') {
+          const toEl = document.getElementById(`${opp}-hero-target`);
+          shootBeam(fromEl, toEl, freeze ? '#38bdf8' : '#f87171');
+          damageHero(opp, amt, side === 'player');
+          if (freeze) { G[opp].frozen = true; Sound.freeze(); }
+        } else {
+          const m = G[opp].board.find(x => x.uid === targetInfo.uid);
+          if (m) {
+            const toEl = document.querySelector(`[data-minion-uid="${m.uid}"]`);
+            shootBeam(fromEl, toEl, freeze ? '#38bdf8' : '#f87171');
+            damageMinion(opp, m, amt, side === 'player');
+            if (freeze) { m.frozen = true; Sound.freeze(); }
+          }
+        }
+      };
+
+      switch (cardDef.effect) {
+        case 'dmg2': applyEnemyDmg(2); break;
+        case 'dmg3': applyEnemyDmg(3); break;
+        case 'dmg6': applyEnemyDmg(6); break;
+        case 'dmg9': applyEnemyDmg(9); break;
+        case 'dmg2freeze': applyEnemyDmg(2, true); break;
+        case 'dmg5armor4':
+          applyEnemyDmg(5);
+          G[side].armor += 4;
+          Sound.shield();
+          break;
+        case 'aoe1freeze':
+          G[opp].board.forEach(m => { damageMinion(opp, m, 1, side === 'player'); m.frozen = true; });
+          Sound.freeze();
+          break;
+        case 'aoe2freeze':
+          G[opp].board.forEach(m => { damageMinion(opp, m, 2, side === 'player'); m.frozen = true; });
+          Sound.freeze();
+          break;
+        case 'aoe3':
+          G[opp].board.forEach(m => damageMinion(opp, m, 3, side === 'player'));
+          shakeScreen();
+          break;
+        case 'aoe2heal4':
+          G[opp].board.forEach(m => damageMinion(opp, m, 2, side === 'player'));
+          healHero(side, 4);
+          break;
+        case 'draw2':
+          drawCard(side);
+          drawCard(side);
+          break;
+        case 'heal6':
+          healHero(side, 6);
+          break;
+        case 'armor7':
+          G[side].armor += 7;
+          Sound.shield();
+          spawnFloat(fromEl, '+7 Armor', '#7dd3fc');
+          break;
+        case 'buff12ward': {
+          const m = G[side].board.find(x => x.uid === targetInfo.uid);
+          if (m) {
+            m.atk += 1; m.hp += 2; m.maxHp += 2; m.ward = true;
+            spawnFloat(document.querySelector(`[data-minion-uid="${m.uid}"]`), '+1/+2 Ward', '#fde047');
+          }
+          break;
+        }
+        case 'buff33': {
+          const m = G[side].board.find(x => x.uid === targetInfo.uid);
+          if (m) {
+            m.atk += 3; m.hp += 3; m.maxHp += 3;
+            spawnFloat(document.querySelector(`[data-minion-uid="${m.uid}"]`), '+3/+3', '#a78bfa');
+          }
+          break;
+        }
+      }
+      G[side].grave++;
+      cleanupDead();
+      checkGameOver();
+    }
+
+    function useHeroPower(side, targetInfo) {
+      const s = G[side];
+      const opp = other(side);
+      const school = SCHOOLS[s.school];
+      s.mana -= 2;
+      s.powerUsed = true;
+      const fromEl = document.getElementById(`${side}-hero-target`);
+      Sound.spell();
+
+      if (s.school === 'frost') {
+        if (targetInfo.kind === 'hero') {
+          shootBeam(fromEl, document.getElementById(`${opp}-hero-target`), '#38bdf8');
+          damageHero(opp, 1, side === 'player');
+          G[opp].frozen = true;
+        } else {
+          const m = G[opp].board.find(x => x.uid === targetInfo.uid);
+          if (m) {
+            shootBeam(fromEl, document.querySelector(`[data-minion-uid="${m.uid}"]`), '#38bdf8');
+            damageMinion(opp, m, 1, side === 'player');
+            m.frozen = true;
+          }
+        }
+        Sound.freeze();
+      } else if (s.school === 'pyro') {
+        if (targetInfo.kind === 'hero') {
+          shootBeam(fromEl, document.getElementById(`${opp}-hero-target`), '#ef4444');
+          damageHero(opp, 2, side === 'player');
+        } else {
+          const m = G[opp].board.find(x => x.uid === targetInfo.uid);
+          if (m) {
+            shootBeam(fromEl, document.querySelector(`[data-minion-uid="${m.uid}"]`), '#ef4444');
+            damageMinion(opp, m, 2, side === 'player');
+          }
+        }
+      } else if (s.school === 'astral') {
+        if (targetInfo.kind === 'hero') {
+          s.armor += 3;
+          Sound.shield();
+          spawnFloat(fromEl, '+3 Armor', '#a78bfa');
+        } else {
+          const m = G[side].board.find(x => x.uid === targetInfo.uid);
+          if (m) {
+            m.atk += 1; m.hp += 1; m.maxHp += 1;
+            spawnFloat(document.querySelector(`[data-minion-uid="${m.uid}"]`), '+1/+1', '#a78bfa');
+          }
+        }
+      }
+      logMsg(`${side === 'player' ? 'You' : 'AI'} used ${school.powerName}.`, 'text-indigo-300');
+      cleanupDead();
+      checkGameOver();
+    }
+
+    function minionAttack(side, attacker, targetInfo) {
+      const opp = other(side);
+      attacker.canAttack = false;
+      const fromEl = document.querySelector(`[data-minion-uid="${attacker.uid}"]`);
+
+      if (targetInfo.kind === 'hero') {
+        shootBeam(fromEl, document.getElementById(`${opp}-hero-target`), '#fbbf24');
+        damageHero(opp, attacker.atk, side === 'player');
+        if (attacker.lifesteal) healHero(side, attacker.atk);
+        logMsg(`${attacker.name} hit ${opp === 'ai' ? 'AI' : 'your'} Hero for ${attacker.atk}!`, 'text-rose-300');
+      } else {
+        const defender = G[opp].board.find(x => x.uid === targetInfo.uid);
+        if (!defender) return;
+        const toEl = document.querySelector(`[data-minion-uid="${defender.uid}"]`);
+        shootBeam(fromEl, toEl, '#fbbf24');
+        const dealt = damageMinion(opp, defender, attacker.atk, side === 'player');
+        if (attacker.lifesteal && dealt > 0) healHero(side, dealt);
+        damageMinion(side, attacker, defender.atk, side !== 'player');
+        logMsg(`${attacker.name} clashed with ${defender.name}.`, 'text-amber-200');
+      }
+      cleanupDead();
+      checkGameOver();
+    }
+
+    function checkGameOver() {
+      if (G.over) return;
+      if (G.ai.hp <= 0 || G.player.hp <= 0) {
+        G.over = true;
+        const won = G.ai.hp <= 0;
+        setTimeout(() => {
+          won ? Sound.win() : Sound.lose();
+          document.getElementById('gameover-icon').textContent = won ? '🏆' : '💀';
+          document.getElementById('gameover-title').textContent = won ? 'VICTORY' : 'DEFEAT';
+          document.getElementById('gameover-title').className = `font-arcane text-3xl font-extrabold ${won ? 'text-amber-300' : 'text-rose-400'}`;
+          document.getElementById('gameover-sub').textContent = won
+            ? `You defeated ${SCHOOLS[G.ai.school].heroName}!`
+            : `${SCHOOLS[G.ai.school].heroName} overpowered your magic.`;
+          document.getElementById('stat-turns').textContent = G.stats.turns;
+          document.getElementById('stat-dmg').textContent = G.stats.dmgDealt;
+          document.getElementById('stat-spells').textContent = G.stats.spellsCast;
+          document.getElementById('stat-minions').textContent = G.stats.minionsSummoned;
+          document.getElementById('gameover-modal').classList.remove('hidden');
+        }, 450);
+      }
+    }
+
+    /* ==========================================================
+       6. TURN MANAGEMENT & AI PACING
+    ========================================================== */
+    function startTurn(side) {
+      if (G.over) return;
+      G.active = side;
+      G.selection = null;
+      const s = G[side];
+      s.maxMana = Math.min(10, s.maxMana + 1);
+      s.mana = s.maxMana;
+      s.powerUsed = false;
+
+      if (side === 'player') G.stats.turns++;
+
+      // Unfreeze & ready minions
+      s.board.forEach(m => {
+        if (m.frozen) {
+          m.frozen = false;
+          m.canAttack = false;
+        } else {
+          m.canAttack = true;
+        }
+      });
+      if (s.frozen) s.frozen = false;
+
+      drawCard(side);
+      Sound.turn();
+      logMsg(`— ${side === 'player' ? 'Your' : "AI's"} Turn ${G.stats.turns} —`, 'text-amber-400 font-semibold');
+      render();
+
+      if (side === 'ai') runAITurn();
+    }
+
+    function endPlayerTurn() {
+      if (G.active !== 'player' || G.busy || G.over) return;
+      G.selection = null;
+      startTurn('ai');
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    async function runAITurn() {
+      G.busy = true;
+      render();
+      const delay = G.diff === 'apprentice' ? 750 : G.diff === 'archmage' ? 620 : 520;
+      await sleep(delay);
+
+      // 1. Play cards
+      let played = true;
+      while (played && !G.over) {
+        played = false;
+        const playable = G.ai.hand
+          .map((h, i) => ({ h, i, def: CARD_DB[h.id] }))
+          .filter(x => x.def.cost <= G.ai.mana && (x.def.type === 'spell' || G.ai.board.length < 5))
+          .sort((a, b) => b.def.cost - a.def.cost);
+
+        if (playable.length > 0) {
+          const pick = G.diff === 'apprentice' ? playable[Math.floor(Math.random() * playable.length)] : playable[0];
+          const def = pick.def;
+          let target = { kind: 'none' };
+
+          if (def.type === 'spell') {
+            if (def.target === 'enemy') {
+              const taunts = G.player.board.filter(m => m.taunt);
+              if (taunts.length > 0) target = { kind: 'minion', uid: taunts[0].uid };
+              else if (G.player.board.length > 0 && (G.diff !== 'apprentice' || Math.random() < 0.6)) {
+                target = { kind: 'minion', uid: G.player.board[0].uid };
+              } else {
+                target = { kind: 'hero' };
+              }
+            } else if (def.target === 'ally_minion') {
+              if (G.ai.board.length === 0) { continue; }
+              target = { kind: 'minion', uid: G.ai.board[0].uid };
+            }
+            G.ai.mana -= def.cost;
+            G.ai.hand.splice(pick.i, 1);
+            castSpell('ai', def, target);
+          } else {
+            G.ai.mana -= def.cost;
+            G.ai.hand.splice(pick.i, 1);
+            summonMinion('ai', def);
+          }
+          played = true;
+          render();
+          await sleep(delay);
+        }
+      }
+
+      // 2. Hero Power
+      if (!G.over && !G.ai.powerUsed && G.ai.mana >= 2) {
+        const sc = G.ai.school;
+        if (sc === 'astral') {
+          const t = G.ai.board.length > 0 ? { kind: 'minion', uid: G.ai.board[0].uid } : { kind: 'hero' };
+          useHeroPower('ai', t);
+        } else {
+          const t = (G.player.board.length > 0 && G.diff === 'grandmaster')
+            ? { kind: 'minion', uid: G.player.board[0].uid }
+            : { kind: 'hero' };
+          useHeroPower('ai', t);
+        }
+        render();
+        await sleep(delay);
+      }
+
+      // 3. Minion Attacks
+      for (const m of [...G.ai.board]) {
+        if (G.over) break;
+        if (!m.canAttack || m.frozen || m.hp <= 0) continue;
+        const taunts = G.player.board.filter(x => x.taunt && x.hp > 0);
+        let target;
+        if (taunts.length > 0) {
+          target = { kind: 'minion', uid: taunts[0].uid };
+        } else if (G.player.board.length > 0 && G.diff !== 'apprentice' && Math.random() < 0.5) {
+          target = { kind: 'minion', uid: G.player.board[0].uid };
+        } else {
+          target = { kind: 'hero' };
+        }
+        minionAttack('ai', m, target);
+        render();
+        await sleep(delay);
+      }
+
+      G.busy = false;
+      if (!G.over) startTurn('player');
+    }
+
+    /* ==========================================================
+       7. VALID MOVES CHECK (For End Turn Amber Glow)
+    ========================================================== */
+    function hasValidPlayerMoves() {
+      if (G.active !== 'player' || G.busy || G.over) return false;
+      const p = G.player;
+      if (!p.powerUsed && p.mana >= 2) return true;
+      if (p.board.some(m => m.canAttack && !m.frozen)) return true;
+      return p.hand.some(h => {
+        const d = CARD_DB[h.id];
+        if (d.cost > p.mana) return false;
+        if (d.type === 'minion') return p.board.length < 5;
+        if (d.target === 'ally_minion') return p.board.length > 0;
+        return true;
+      });
+    }
+
+    /* ==========================================================
+       8. RENDERING
+    ========================================================== */
+    function renderManaGems(elId, cur, max) {
+      const el = document.getElementById(elId);
+      el.innerHTML = '';
+      for (let i = 0; i < max; i++) {
+        const g = document.createElement('div');
+        g.className = `mana-gem ${i < cur ? 'full' : 'empty'}`;
+        el.appendChild(g);
+      }
+    }
+
+    function keywordBadges(defOrMinion) {
+      const kws = Array.isArray(defOrMinion.kw) ? defOrMinion.kw : [
+        ...(defOrMinion.taunt ? ['taunt'] : []),
+        ...(defOrMinion.ward ? ['ward'] : []),
+        ...(defOrMinion.haste ? ['haste'] : []),
+        ...(defOrMinion.lifesteal ? ['lifesteal'] : [])
+      ];
+      return kws.map(k => {
+        if (k === 'taunt') return '<span class="px-1 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40 text-[8px] font-bold">GUARD</span>';
+        if (k === 'ward') return '<span class="px-1 rounded bg-yellow-400/25 text-yellow-200 border border-yellow-300/40 text-[8px] font-bold">WARD</span>';
+        if (k === 'haste') return '<span class="px-1 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 text-[8px] font-bold">HASTE</span>';
+        if (k === 'lifesteal') return '<span class="px-1 rounded bg-rose-500/25 text-rose-300 border border-rose-400/40 text-[8px] font-bold">LIFE</span>';
+        return '';
+      }).join('');
+    }
+
+    function getTargetMode() {
+      if (!G || !G.selection || G.active !== 'player') return null;
+      if (G.selection.type === 'minion') return 'enemy_taunt';
+      if (G.selection.type === 'power') return SCHOOLS[G.player.school].powerTarget;
+      if (G.selection.type === 'hand') {
+        const h = G.player.hand[G.selection.index];
+        if (!h) return null;
+        const d = CARD_DB[h.id];
+        if (d.type === 'minion') return 'slot';
+        if (d.type === 'spell') return d.target;
+      }
+      return null;
+    }
+
+    function render() {
+      if (!G) return;
+      const p = G.player, a = G.ai;
+      const pSch = SCHOOLS[p.school], aSch = SCHOOLS[a.school];
+      const tMode = getTargetMode();
+      const aiTaunt = hasTaunt('ai');
+
+      // Header
+      const tb = document.getElementById('turn-badge');
+      tb.textContent = `${G.active === 'player' ? 'YOUR TURN' : 'AI TURN'} • T${G.stats.turns}`;
+      tb.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${G.active === 'player' ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300' : 'bg-red-500/20 border-red-400/50 text-red-300'}`;
+      document.getElementById('diff-badge').textContent = G.diff;
+
+      // Cancel button & hint
+      const cancelBtn = document.getElementById('cancel-sel-btn');
+      const hint = document.getElementById('action-hint');
+      if (G.selection) {
+        cancelBtn.classList.remove('hidden');
+        hint.textContent = tMode === 'slot' ? 'Click an empty glowing slot to summon'
+          : (tMode === 'enemy' || tMode === 'enemy_taunt') ? 'Click a glowing enemy target'
+          : tMode === 'friendly' || tMode === 'ally_minion' ? 'Click a glowing friendly target' : '';
+      } else {
+        cancelBtn.classList.add('hidden');
+        hint.textContent = G.active === 'player' ? 'Select a playable card or ready minion' : `${aSch.heroName} is thinking...`;
+      }
+
+      // AI Hero
+      document.getElementById('ai-hero-icon').textContent = aSch.icon;
+      document.getElementById('ai-hero-name').textContent = aSch.heroName;
+      document.getElementById('ai-hp').textContent = a.hp;
+      document.getElementById('ai-armor-wrap').classList.toggle('hidden', a.armor <= 0);
+      document.getElementById('ai-armor').textContent = a.armor;
+      document.getElementById('ai-frozen-badge').classList.toggle('hidden', !a.frozen);
+      document.getElementById('ai-deck-count').textContent = a.deck.length;
+      document.getElementById('ai-grave-count').textContent = a.grave;
+      document.getElementById('ai-hand-count').textContent = a.hand.length;
+      document.getElementById('ai-mana').textContent = a.mana;
+      document.getElementById('ai-max-mana').textContent = a.maxMana;
+      renderManaGems('ai-mana-gems', a.mana, a.maxMana);
+
+      const aiHeroTarget = document.getElementById('ai-hero-target');
+      aiHeroTarget.classList.toggle('valid-target', tMode === 'enemy' || (tMode === 'enemy_taunt' && !aiTaunt));
+
+      // Player Hero
+      document.getElementById('player-hero-icon').textContent = pSch.icon;
+      document.getElementById('player-hero-name').textContent = pSch.heroName;
+      document.getElementById('player-hp').textContent = p.hp;
+      document.getElementById('player-armor-wrap').classList.toggle('hidden', p.armor <= 0);
+      document.getElementById('player-armor').textContent = p.armor;
+      document.getElementById('player-frozen-badge').classList.toggle('hidden', !p.frozen);
+      document.getElementById('player-deck-count').textContent = p.deck.length;
+      document.getElementById('player-grave-count').textContent = p.grave;
+      document.getElementById('player-mana').textContent = p.mana;
+      document.getElementById('player-max-mana').textContent = p.maxMana;
+      renderManaGems('player-mana-gems', p.mana, p.maxMana);
+
+      const pHeroTarget = document.getElementById('player-hero-target');
+      pHeroTarget.classList.toggle('valid-target', tMode === 'friendly');
+
+      // Hero Power Button
+      const hpBtn = document.getElementById('hero-power-btn');
+      document.getElementById('hp-icon').textContent = pSch.icon;
+      hpBtn.title = `${pSch.powerName}: ${pSch.powerDesc}`;
+      const hpReady = G.active === 'player' && !p.powerUsed && p.mana >= 2;
+      hpBtn.classList.toggle('opacity-45', !hpReady);
+      hpBtn.classList.toggle('border-amber-300', hpReady);
+      hpBtn.classList.toggle('ring-2', G.selection?.type === 'power');
+      hpBtn.classList.toggle('ring-amber-300', G.selection?.type === 'power');
+
+      // End Turn Button
+      const etBtn = document.getElementById('end-turn-btn');
+      etBtn.disabled = G.active !== 'player' || G.busy;
+      etBtn.classList.toggle('opacity-50', G.active !== 'player' || G.busy);
+      etBtn.classList.toggle('end-turn-glow', G.active === 'player' && !hasValidPlayerMoves());
+
+      // Boards (5 slots each)
+      renderBoard('ai', a.board, tMode, aiTaunt);
+      renderBoard('player', p.board, tMode, false);
+
+      // Player Hand
+      const handEl = document.getElementById('player-hand');
+      handEl.innerHTML = '';
+      p.hand.forEach((h, idx) => {
+        const d = CARD_DB[h.id];
+        const canPlay = G.active === 'player' && !G.busy && d.cost <= p.mana &&
+          (d.type === 'minion' ? p.board.length < 5 : (d.target !== 'ally_minion' || p.board.length > 0));
+        const isSel = G.selection?.type === 'hand' && G.selection.index === idx;
+
+        const card = document.createElement('div');
+        card.className = `hand-card card-frame card-school-${d.school} rounded-xl p-2 flex flex-col justify-between ${canPlay ? 'playable' : 'opacity-80'} ${isSel ? 'selected' : ''}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div class="w-6 h-6 rounded-full bg-gradient-to-b from-sky-400 to-blue-700 border border-sky-200 flex items-center justify-center text-xs font-extrabold text-white shadow">${d.cost}</div>
+            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${d.type}</span>
+          </div>
+          <div class="text-center my-0.5">
+            <div class="text-2xl leading-none">${d.icon}</div>
+            <div class="font-arcane text-[10px] font-bold text-amber-100 mt-1 leading-tight">${d.name}</div>
+          </div>
+          <div class="text-[9px] text-slate-300 text-center leading-tight min-h-[26px]">${d.text}</div>
+          <div class="flex items-center justify-between pt-1 border-t border-slate-700/70">
+            ${d.type === 'minion'
+              ? `<span class="text-[11px] font-extrabold text-amber-400">⚔️${d.atk}</span><span class="text-[11px] font-extrabold text-rose-400">❤️${d.hp}</span>`
+              : `<span class="text-[9px] font-semibold text-sky-300 w-full text-center">${SCHOOLS[d.school]?.name || 'Neutral'}</span>`
+            }
+          </div>
+        `;
+        card.addEventListener('mouseenter', () => Sound.hover());
+        card.addEventListener('click', () => onHandClick(idx));
+        handEl.appendChild(card);
+      });
+    }
+
+    function renderBoard(side, board, tMode, aiHasTaunt) {
+      const container = document.getElementById(`${side}-board`);
+      container.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const m = board[i];
+        if (!m) {
+          const slot = document.createElement('div');
+          const showSlot = side === 'player' && tMode === 'slot';
+          slot.className = `w-[98px] h-[126px] rounded-xl border-2 border-dashed border-slate-700/60 bg-slate-900/25 flex items-center justify-center text-slate-600 text-xs transition ${showSlot ? 'valid-slot' : ''}`;
+          slot.textContent = showSlot ? '+' : '';
+          if (showSlot) slot.addEventListener('click', onSlotClick);
+          container.appendChild(slot);
+        } else {
+          const el = document.createElement('div');
+          el.dataset.minionUid = m.uid;
+          const isTargetable = (side === 'ai' && (tMode === 'enemy' || (tMode === 'enemy_taunt' && (!aiHasTaunt || m.taunt))))
+            || (side === 'player' && (tMode === 'friendly' || tMode === 'ally_minion'));
+          const isSel = side === 'player' && G.selection?.type === 'minion' && G.selection.uid === m.uid;
+
+          el.className = `minion-card pop-in rounded-xl p-1.5 flex flex-col justify-between items-center
+            ${side === 'player' && m.canAttack && !m.frozen && G.active === 'player' ? 'can-attack' : ''}
+            ${m.taunt ? 'taunt-shield' : ''}
+            ${m.ward ? 'ward-active' : ''}
+            ${m.frozen ? 'frozen-state' : ''}
+            ${isTargetable ? 'valid-target' : ''}
+            ${isSel ? 'selected' : ''}`;
+
+          el.innerHTML = `
+            <div class="flex flex-wrap justify-center gap-0.5 min-h-[14px]">${keywordBadges(m)}</div>
+            <div class="text-3xl leading-none">${m.icon}</div>
+            <div class="font-arcane text-[9px] font-bold text-slate-100 text-center leading-tight line-clamp-1">${m.name}</div>
+            <div class="flex items-center justify-between w-full px-1 pt-0.5">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[11px] font-extrabold text-amber-300">${m.atk}</span>
+              <span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-[11px] font-extrabold ${m.hp < m.maxHp ? 'text-rose-300' : 'text-emerald-300'}">${m.hp}</span>
+            </div>
+          `;
+          el.addEventListener('click', () => onMinionClick(side, m));
+          container.appendChild(el);
+        }
+      }
+    }
+
+    /* ==========================================================
+       9. PLAYER INTERACTION HANDLERS
+    ========================================================== */
+    function onHandClick(idx) {
+      if (G.active !== 'player' || G.busy || G.over) return;
+      const h = G.player.hand[idx];
+      const d = CARD_DB[h.id];
+      if (d.cost > G.player.mana) return;
+
+      if (G.selection?.type === 'hand' && G.selection.index === idx) {
+        G.selection = null;
+        render();
+        return;
+      }
+
+      if (d.type === 'spell' && d.target === 'none') {
+        G.player.mana -= d.cost;
+        G.player.hand.splice(idx, 1);
+        G.selection = null;
+        castSpell('player', d, { kind: 'none' });
+        render();
+        return;
+      }
+
+      if (d.type === 'minion' && G.player.board.length >= 5) return;
+      if (d.type === 'spell' && d.target === 'ally_minion' && G.player.board.length === 0) return;
+
+      G.selection = { type: 'hand', index: idx };
+      render();
+    }
+
+    function onSlotClick() {
+      if (!G.selection || G.selection.type !== 'hand') return;
+      const idx = G.selection.index;
+      const h = G.player.hand[idx];
+      const d = CARD_DB[h.id];
+      if (d.type !== 'minion' || G.player.board.length >= 5) return;
+      G.player.mana -= d.cost;
+      G.player.hand.splice(idx, 1);
+      G.selection = null;
+      summonMinion('player', d);
+      render();
+    }
+
+    function onMinionClick(side, m) {
+      if (G.active !== 'player' || G.busy || G.over) return;
+      const tMode = getTargetMode();
+
+      if (side === 'ai' && (tMode === 'enemy' || tMode === 'enemy_taunt')) {
+        if (tMode === 'enemy_taunt' && hasTaunt('ai') && !m.taunt) return;
+        resolveSelectionOnTarget({ kind: 'minion', uid: m.uid });
+        return;
+      }
+
+      if (side === 'player') {
+        if (tMode === 'friendly' || tMode === 'ally_minion') {
+          resolveSelectionOnTarget({ kind: 'minion', uid: m.uid });
+          return;
+        }
+        if (m.canAttack && !m.frozen) {
+          G.selection = (G.selection?.type === 'minion' && G.selection.uid === m.uid)
+            ? null : { type: 'minion', uid: m.uid };
+          render();
+        }
+      }
+    }
+
+    function resolveSelectionOnTarget(targetInfo) {
+      const sel = G.selection;
+      if (!sel) return;
+      if (sel.type === 'hand') {
+        const h = G.player.hand[sel.index];
+        const d = CARD_DB[h.id];
+        G.player.mana -= d.cost;
+        G.player.hand.splice(sel.index, 1);
+        G.selection = null;
+        castSpell('player', d, targetInfo);
+      } else if (sel.type === 'power') {
+        G.selection = null;
+        useHeroPower('player', targetInfo);
+      } else if (sel.type === 'minion') {
+        const att = G.player.board.find(x => x.uid === sel.uid);
+        G.selection = null;
+        if (att) minionAttack('player', att, targetInfo);
+      }
+      render();
+    }
+
+    /* ==========================================================
+       10. MULLIGAN, STARTUP & EVENT WIRING
+    ========================================================== */
+    function openMulligan() {
+      G.mulliganSet.clear();
+      const wrap = document.getElementById('mulligan-cards');
+      wrap.innerHTML = '';
+      G.player.hand.forEach((h, idx) => {
+        const d = CARD_DB[h.id];
+        const el = document.createElement('div');
+        el.className = `card-frame card-school-${d.school} w-32 h-44 rounded-xl p-2.5 flex flex-col justify-between cursor-pointer transition hover:-translate-y-2`;
+        el.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">${d.cost}</span>
+            <span class="mull-tag hidden text-[9px] font-bold text-rose-300 bg-rose-500/20 px-1.5 rounded">REPLACE</span>
+          </div>
+          <div class="text-center">
+            <div class="text-3xl">${d.icon}</div>
+            <div class="font-arcane text-xs font-bold text-amber-100 mt-1">${d.name}</div>
+          </div>
+          <div class="text-[10px] text-slate-300 text-center leading-tight">${d.text}</div>
+        `;
+        el.addEventListener('click', () => {
+          const tag = el.querySelector('.mull-tag');
+          if (G.mulliganSet.has(idx)) {
+            G.mulliganSet.delete(idx);
+            tag.classList.add('hidden');
+            el.classList.remove('opacity-60', 'ring-2', 'ring-rose-400');
+          } else {
+            G.mulliganSet.add(idx);
+            tag.classList.remove('hidden');
+            el.classList.add('opacity-60', 'ring-2', 'ring-rose-400');
+          }
+        });
+        wrap.appendChild(el);
+      });
+      document.getElementById('mulligan-modal').classList.remove('hidden');
+    }
+
+    function startDuel() {
+      G = createInitialState(selectedSchool, aiDifficulty);
+      document.getElementById('combat-log').innerHTML = '';
+      for (let i = 0; i < 3; i++) { drawCard('player', true); drawCard('ai', true); }
+      document.getElementById('menu-screen').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      logMsg(`Duel begun vs ${SCHOOLS[G.ai.school].heroName} (${aiDifficulty})!`, 'text-amber-300');
+      render();
+      openMulligan();
+    }
+
+    document.getElementById('mulligan-confirm-btn').addEventListener('click', () => {
+      const idxs = [...G.mulliganSet].sort((a, b) => b - a);
+      for (const i of idxs) {
+        const removed = G.player.hand.splice(i, 1)[0];
+        G.player.deck.unshift(removed.id);
+        drawCard('player', true);
+      }
+      document.getElementById('mulligan-modal').classList.add('hidden');
+      Sound.turn();
+      render();
+    });
+
+    // Menu buttons
+    function updateSchoolButtons() {
+      document.querySelectorAll('.school-btn').forEach(btn => {
+        const active = btn.dataset.school === selectedSchool;
+        btn.querySelector('.school-badge').classList.toggle('hidden', !active);
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-amber-300', active);
+      });
+    }
+    updateSchoolButtons();
+
+    document.querySelectorAll('.school-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedSchool = btn.dataset.school;
+        Sound.hover();
+        updateSchoolButtons();
+      });
+    });
+
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        aiDifficulty = btn.dataset.diff;
+        document.querySelectorAll('.diff-btn').forEach(b => {
+          const on = b.dataset.diff === aiDifficulty;
+          b.className = `diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${on ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-slate-600 text-slate-300 hover:bg-slate-800'}`;
+        });
+      });
+    });
+
+    document.getElementById('start-duel-btn').addEventListener('click', startDuel);
+    document.getElementById('play-again-btn').addEventListener('click', startDuel);
+    document.getElementById('change-school-btn').addEventListener('click', () => {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('menu-screen').classList.remove('hidden');
+    });
+    document.getElementById('menu-return-btn').addEventListener('click', () => {
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('menu-screen').classList.remove('hidden');
+    });
+
+    document.getElementById('end-turn-btn').addEventListener('click', endPlayerTurn);
+    document.getElementById('cancel-sel-btn').addEventListener('click', () => { G.selection = null; render(); });
+    document.getElementById('hero-power-btn').addEventListener('click', () => {
+      if (G.active !== 'player' || G.busy || G.player.powerUsed || G.player.mana < 2) return;
+      G.selection = G.selection?.type === 'power' ? null : { type: 'power' };
+      render();
+    });
+
+    document.getElementById('ai-hero-target').addEventListener('click', () => {
+      const t = getTargetMode();
+      if (t === 'enemy' || (t === 'enemy_taunt' && !hasTaunt('ai'))) resolveSelectionOnTarget({ kind: 'hero' });
+    });
+    document.getElementById('player-hero-target').addEventListener('click', () => {
+      if (getTargetMode() === 'friendly') resolveSelectionOnTarget({ kind: 'hero' });
+    });
+
+    document.getElementById('log-toggle-btn').addEventListener('click', () => {
+      document.getElementById('combat-log-panel').classList.toggle('hidden');
+    });
+    document.getElementById('mute-btn').addEventListener('click', e => {
+      const m = Sound.toggleMute();
+      e.target.textContent = m ? '🔇' : '🔊';
+    });
+
+    // Rules modal
+    const rulesModal = document.getElementById('rules-modal');
+    const codexList = document.getElementById('codex-card-list');
+    Object.values(CARD_DB).forEach(c => {
+      const d = document.createElement('div');
+      d.className = 'flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-800/60 border border-slate-700/80';
+      d.innerHTML = `<div><span class="font-bold text-slate-100">${c.icon} ${c.name}</span> <span class="text-slate-400">(${c.cost} mana)</span><div class="text-[10px] text-slate-400">${c.text}</div></div>`;
+      codexList.appendChild(d);
+    });
+    document.getElementById('rules-btn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+    document.getElementById('menu-rules-btn').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+    document.getElementById('rules-close-btn').addEventListener('click', () => rulesModal.classList.add('hidden'));
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && G && G.selection) {
+        G.selection = null;
+        render();
+      }
+    });
+
+    /* ==========================================================
+       11. ANIMATED STARRY BACKGROUND CANVAS
+    ========================================================== */
+    window.addEventListener('load', () => {
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      let w, h, stars = [];
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        stars = Array.from({ length: 85 }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.4 + 0.3,
+          a: Math.random(),
+          s: Math.random() * 0.015 + 0.004
+        }));
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function animate() {
+        ctx.clearRect(0, 0, w, h);
+        for (const st of stars) {
+          st.a += st.s;
+          const alpha = 0.2 + Math.abs(Math.sin(st.a)) * 0.65;
+          ctx.fillStyle = `rgba(219, 234, 254, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        requestAnimationFrame(animate);
+      }
+      animate();
+    });
+  </script>
+</body>
+</html>
